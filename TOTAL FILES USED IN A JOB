@@ -1,0 +1,45 @@
+/* REXX TO FIND OUT THE LIST OF FILES USED IN A JOB */
+ADDRESS TSO
+SAY 'ENTER JCL PDS NAME :'
+PULL PDS
+SAY 'ENTER JOB NAME :'
+PULL MEM
+IF PDS = ' ' | MEM = ' ' THEN DO
+  SAY 'PDS OR MEMBER NAME MISSING'
+  EXIT 8
+END
+JCLDSN = PDS || '(' || MEM || ')'
+"ALLOC F(JCLIN) DA('"JCLDSN"') SHR REUSE"
+IF RC <> 0 THEN DO
+  SAY 'UNABLE TO ALLOCATE " JCLDSN
+  EXIT 12
+END
+"EXECIO * DISKR JCLIN (STEM JCL. FINIS"
+IF RC <> 0 THEN DO
+  SAY 'EXECIO READ FAILED'
+  EXIT 16
+END
+"FREE F(JCLIN)"
+DSNLIST = ' '
+DO I = 1 TO JCL.0
+  LINE = JCL.I
+  IF SUBSTR(LINE,1,2) = '//*' THEN ITERATE
+    POS = POS('DSN=' , LINE)
+    DO WHILE POS > 0
+      TEMP = SUBSTR(LINE,POS + 4)
+      PARSE VAR TEMP DSN ','
+      DSN = STRIP(DSN, 'B', "'")
+      IF DSN = <> ' ' THEN DO
+        IF WORDPOS(DSN, DSNLIST) = 0 THEN
+          DSNLIST = DSNLIST DSN
+        END
+        POS = POS('DSN=', TEMP)
+      END
+"FREE F(JCLIN)"
+SAY  '----------------------------------------------------'
+SAY  '  DATASET USED IN JOB'  MEM
+SAY  '----------------------------------------------------'
+DO I = 1 TO WORDS(DSNLIST)
+  SAY WORD(DSNLIST, I)
+END
+EXIT 0
